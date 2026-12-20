@@ -1,17 +1,14 @@
 import csv
 import io
-import sqlite3
 import subprocess
 import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 from budget_app.cli import main
-from budget_app.exchange import read_csv
-from budget_app.service import BudgetService
 from budget_app.storage import LedgerStore, atomic_text
 
 
@@ -160,27 +157,22 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(csv.field_size_limit(), limit)
         self.assertEqual([tx.memo for tx in self.store.iter_transactions()], [memo])
 
-    def test_csv_limit_restored_on_insert_error(self):
+    def test_import_preserves_original_on_replace_error(self):
         self.add()
         before = self.store.transactions.read_bytes()
         limit = csv.field_size_limit()
         path = self.csv_file("date,type,category,amount,memo\n2024-01-01,expense,food,1," + "a" * 131073)
 
-        def fail_insert(sql, *args):
-            if sql.startswith("INSERT"):
-                raise sqlite3.OperationalError("test insert failure")
-
-        database = Mock()
-        database.execute.side_effect = fail_insert
-        # 참조를 유지해 가비지 컬렉션 없이도 즉시 닫히는지 확인한다.
-        rows = read_csv(path, BudgetService(self.store))
-        self.addCleanup(rows.close)
-        with patch("budget_app.exchange.read_csv", return_value=rows), \
-                patch("budget_app.exchange.sqlite3.connect", return_value=database):
+        # 임시 파일을 다 쓴 뒤 마지막 교체가 실패하는 상황을 재현한다.
+        with patch("budget_app.storage.os.replace", side_effect=OSError("replace failed")):
             _, error = self.cli("import", "-from", str(path), code=1)
-        self.assertIn("test insert failure", error)
+        self.assertIn("replace failed", error)
         self.assertEqual(csv.field_size_limit(), limit)
         self.assertEqual(self.store.transactions.read_bytes(), before)
+        self.assertEqual(list(self.data.glob("*.tmp")), [])
+
+        self.assertIn("imported=1", self.cli("import", "-from", str(path))[0])
+        self.assertEqual(len(list(self.store.iter_transactions())), 2)
 
     def test_import_rolls_back_late_error(self):
         self.add()
