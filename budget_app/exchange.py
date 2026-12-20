@@ -1,10 +1,6 @@
-"""CSV 교환. 임시 디스크 정렬로 대량 가져오기도 메모리 사용량을 제한한다."""
+"""CSV 파일로 거래를 가져오거나 내보낸다."""
 
 import csv
-import json
-import sqlite3
-from contextlib import closing
-from dataclasses import asdict
 from pathlib import Path
 from typing import Iterator
 
@@ -28,8 +24,10 @@ def read_csv(path: Path, service: BudgetService) -> Iterator[Transaction]:
             if file_limit > original_limit:
                 csv.field_size_limit(file_limit)
             header = next(reader, [])
-            if (not set(COLUMNS[:4]).issubset(header) or not set(header).issubset(COLUMNS)
-                    or len(header) != len(set(header))):
+            missing = set(COLUMNS[:4]) - set(header)
+            unknown = set(header) - set(COLUMNS)
+            duplicates = len(header) != len(set(header))
+            if missing or unknown or duplicates:
                 raise LedgerError("CSV 헤더가 올바르지 않습니다.",
                                   "필수 열은 date,type,category,amount이며 선택 열은 memo,tags입니다.")
             for cells in reader:
@@ -51,21 +49,11 @@ def read_csv(path: Path, service: BudgetService) -> Iterator[Transaction]:
 
 def import_csv(service: BudgetService, path: Path) -> int:
     service.store.check_csv_path(path)
-    count = 0
-    # 임시 데이터베이스에서 정렬하고, 모든 행을 검사한 뒤에만 원본과 합친다.
-    with closing(sqlite3.connect("")) as staging:
-        staging.execute("PRAGMA temp_store=FILE")
-        staging.execute("CREATE TABLE incoming (date TEXT, record TEXT)")
-        # DB에 쓰다가 중단돼도 파일을 닫고 CSV 길이 제한을 즉시 복원한다.
-        with closing(read_csv(path, service)) as transactions:
-            for tx in transactions:
-                record = json.dumps(asdict(tx), ensure_ascii=False)
-                staging.execute("INSERT INTO incoming VALUES (?, ?)", (tx.date, record))
-                count += 1
-        if count:
-            rows = staging.execute("SELECT record FROM incoming ORDER BY date DESC, rowid ASC")
-            service.store.merge_transactions(Transaction.from_record(json.loads(row[0])) for row in rows)
-    return count
+    # 새 CSV만 검사하고 날짜순으로 정렬한다. 잘못된 행이 있으면 저장 전에 중단된다.
+    incoming = sorted(read_csv(path, service), key=lambda tx: tx.date, reverse=True)
+    if incoming:
+        service.store.merge_transactions(incoming)
+    return len(incoming)
 
 
 def export_csv(service: BudgetService, path: Path, filters: Filters) -> int:

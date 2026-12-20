@@ -14,14 +14,17 @@ from .models import LedgerError, Transaction, category_name, positive_int, valid
 
 @contextmanager
 def atomic_text(path: Path, *, encoding: str = "utf-8") -> Iterator[TextIO]:
-    tmp = tempfile.NamedTemporaryFile(mode="w", dir=path.parent, prefix=".ledger-",
-                                      suffix=".tmp", encoding=encoding, newline="", delete=False)
+    # 보너스: 원본과 같은 폴더에 임시 파일을 만들고 쓰기가 모두 끝나면 교체한다.
+    tmp = tempfile.NamedTemporaryFile(
+        mode="w", dir=path.parent, prefix=".ledger-", suffix=".tmp",
+        encoding=encoding, newline="", delete=False
+    )
     try:
         with tmp:
             yield tmp
             tmp.flush()
             os.fsync(tmp.fileno())
-        os.replace(tmp.name, path)
+        os.replace(tmp.name, path)  # 앞에서 오류가 나면 이 줄은 실행되지 않는다.
     finally:
         Path(tmp.name).unlink(missing_ok=True)
 
@@ -60,7 +63,7 @@ class LedgerStore:
     @contextmanager
     def session(self) -> Iterator[None]:
         self.directory.mkdir(parents=True, exist_ok=True)
-        # Closing the file releases the OS lock, including after process exit.
+        # 두 명령이 동시에 같은 파일을 바꾸지 못하게 한다. 파일을 닫으면 잠금이 풀린다.
         with self.lockfile.open("a+b") as lock:
             lock.seek(0)
             try:
@@ -116,6 +119,7 @@ class LedgerStore:
         write_records(self.budgets, ({"month": m, "amount": budgets[m]} for m in sorted(budgets)))
 
     def iter_transactions(self) -> Iterator[Transaction]:
+        # JSONL 한 줄이 거래 한 건이다. 요청할 때마다 다음 한 건을 읽는다.
         previous = ""
         for n, row in read_records(self.transactions):
             try:
@@ -131,6 +135,7 @@ class LedgerStore:
         write_records(self.transactions, (asdict(tx) for tx in transactions))
 
     def merge_transactions(self, incoming: Iterable[Transaction], *, omit: str | None = None) -> None:
+        # 수정 전 거래를 빼고 최신순인 두 거래 목록을 한 건씩 합친다.
         existing = (tx for tx in self.iter_transactions() if tx.id != omit)
         ordered = heapq.merge(incoming, existing, key=lambda tx: tx.date, reverse=True)
         self.save_transactions(ordered)

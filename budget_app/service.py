@@ -35,11 +35,13 @@ class BudgetService:
     def search(self, filters: Filters) -> Iterator[Transaction]:
         if filters.category is not None:
             self.require_category(filters.category, self.store.category_names())
+        # 조건이 맞는 거래만 한 건씩 호출한 곳으로 보낸다.
         for tx in self.store.iter_transactions():
             if filters.matches(tx):
                 yield tx
 
     def latest(self, limit: int) -> Iterator[Transaction]:
+        # 파일이 최신순이므로 요청한 개수까지만 읽으면 된다.
         yield from islice(self.store.iter_transactions(), limit)
 
     def find(self, tx_id: str) -> Transaction:
@@ -52,14 +54,21 @@ class BudgetService:
         old = self.find(tx_id)
         if not changes:
             raise LedgerError("수정할 항목이 없습니다.", "-amount 5000처럼 변경할 필드를 하나 이상 지정하세요.")
-        new = Transaction.create(changes.get("date", old.date), changes.get("type", old.type),
-                                 changes.get("category", old.category), changes.get("amount", old.amount),
-                                 changes.get("memo", old.memo), changes.get("tags", ",".join(old.tags)),
-                                 tx_id=tx_id)
+        # 옵션으로 받은 값만 바꾸고 기존 ID는 유지한다.
+        new = Transaction.create(
+            date=changes.get("date", old.date),
+            type=changes.get("type", old.type),
+            category=changes.get("category", old.category),
+            amount=changes.get("amount", old.amount),
+            memo=changes.get("memo", old.memo),
+            tags=changes.get("tags", ",".join(old.tags)),
+            tx_id=tx_id,
+        )
         self.require_category(new.category, self.store.category_names())
         if new.date == old.date:
             self.store.save_transactions(new if tx.id == tx_id else tx for tx in self.store.iter_transactions())
         else:
+            # 날짜를 바꿨을 때만 새 날짜에 맞는 위치로 옮긴다.
             self.store.merge_transactions((new,), omit=tx_id)
 
     def delete(self, tx_id: str) -> None:
@@ -99,5 +108,6 @@ class BudgetService:
             else:
                 expense += tx.amount
                 by_category[tx.category] += tx.amount
+        # 지출이 큰 순서로 정렬하고, 동점이면 이름순으로 정렬한다.
         ranked = sorted(by_category.items(), key=lambda pair: (-pair[1], pair[0]))
         return Summary(count, income, expense, ranked[:top], self.store.monthly_budgets().get(month))

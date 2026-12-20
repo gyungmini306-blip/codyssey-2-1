@@ -57,7 +57,9 @@ def category_name(value: str) -> str:
 
 
 def parse_tags(value: str) -> tuple[str, ...]:
-    return tuple(dict.fromkeys(tag.strip() for tag in value.split(",") if tag.strip()))
+    # 쉼표로 나눈 뒤 빈칸과 중복을 제거하고 입력 순서는 유지한다.
+    tags = [item.strip() for item in value.split(",") if item.strip()]
+    return tuple(dict.fromkeys(tags))
 
 
 @dataclass(frozen=True)
@@ -73,8 +75,16 @@ class Transaction:
     @classmethod
     def create(cls, date: str, type: str, category: str, amount: str | int,
                memo: str = "", tags: str = "", *, tx_id: str | None = None) -> "Transaction":
-        return cls(tx_id or "TX-" + uuid4().hex, valid_date(date), valid_type(type),
-                   category_name(category), positive_int(amount), memo, parse_tags(tags))
+        # 새 거래에만 고유 ID를 발급한다. 파일을 읽거나 수정할 때는 기존 ID를 쓴다.
+        return cls(
+            id=tx_id or "TX-" + uuid4().hex,
+            date=valid_date(date),
+            type=valid_type(type),
+            category=category_name(category),
+            amount=positive_int(amount),
+            memo=memo,
+            tags=parse_tags(tags),
+        )
 
     @classmethod
     def from_record(cls, record: dict) -> "Transaction":
@@ -113,6 +123,7 @@ class Filters:
             valid_type(self.kind)
 
     def matches(self, tx: Transaction) -> bool:
+        # 입력하지 않은 조건은 건너뛰고, 입력한 조건은 전부 만족해야 한다.
         return (
             (self.start is None or tx.date >= self.start)
             and (self.end is None or tx.date <= self.end)
