@@ -1,14 +1,17 @@
 import csv
 import io
+import sqlite3
 import subprocess
 import sys
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from budget_app.cli import main
+from budget_app.exchange import read_csv
+from budget_app.service import BudgetService
 from budget_app.storage import LedgerStore, atomic_text
 
 
@@ -138,6 +141,46 @@ class LedgerTests(unittest.TestCase):
         txs = list(self.store.iter_transactions())
         self.assertEqual(txs[0].memo, "첫 줄\n두 번째 줄")
         self.assertEqual(len({tx.id for tx in txs}), 3)
+
+    def test_long_memo_survives_csv_roundtrip(self):
+        limit = csv.field_size_limit()
+        memo = "가" * 131073 + ', "끝"\n다음 줄'
+        original = self.add(memo=memo)
+        path = self.root / "long.csv"
+        self.cli("export", "-out", str(path), "-month", "2024-01")
+        self.cli("delete", "-id", original)
+        self.cli("import", "-from", str(path))
+        self.assertEqual([tx.memo for tx in self.store.iter_transactions()], [memo])
+        self.assertEqual(csv.field_size_limit(), limit)
+
+        # 마지막 행이 잘못됐을 때도 기존 거래와 CSV 설정은 그대로여야 한다.
+        with path.open("a", encoding="utf-8") as stream:
+            stream.write('2024-01-03,expense,food,10,"broken')
+        self.cli("import", "-from", str(path), code=1)
+        self.assertEqual(csv.field_size_limit(), limit)
+        self.assertEqual([tx.memo for tx in self.store.iter_transactions()], [memo])
+
+    def test_csv_limit_restored_on_insert_error(self):
+        self.add()
+        before = self.store.transactions.read_bytes()
+        limit = csv.field_size_limit()
+        path = self.csv_file("date,type,category,amount,memo\n2024-01-01,expense,food,1," + "a" * 131073)
+
+        def fail_insert(sql, *args):
+            if sql.startswith("INSERT"):
+                raise sqlite3.OperationalError("test insert failure")
+
+        database = Mock()
+        database.execute.side_effect = fail_insert
+        # 참조를 유지해 가비지 컬렉션 없이도 즉시 닫히는지 확인한다.
+        rows = read_csv(path, BudgetService(self.store))
+        self.addCleanup(rows.close)
+        with patch("budget_app.exchange.read_csv", return_value=rows), \
+                patch("budget_app.exchange.sqlite3.connect", return_value=database):
+            _, error = self.cli("import", "-from", str(path), code=1)
+        self.assertIn("test insert failure", error)
+        self.assertEqual(csv.field_size_limit(), limit)
+        self.assertEqual(self.store.transactions.read_bytes(), before)
 
     def test_import_rolls_back_late_error(self):
         self.add()
