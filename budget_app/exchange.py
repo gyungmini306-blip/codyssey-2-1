@@ -20,7 +20,13 @@ def read_csv(path: Path, service: BudgetService) -> Iterator[Transaction]:
     names = service.store.category_names()
     with path.open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.reader(stream, strict=True)
+        # 긴 메모도 다시 읽을 수 있도록 가져오는 동안만 한 칸의 길이 제한을 늘린다.
+        original_limit = csv.field_size_limit()
+        # Windows의 이전 Python 버전은 32비트 정수까지만 받는다.
+        file_limit = min(path.stat().st_size, 2**31 - 1)
         try:
+            if file_limit > original_limit:
+                csv.field_size_limit(file_limit)
             header = next(reader, [])
             if (not set(COLUMNS[:4]).issubset(header) or not set(header).issubset(COLUMNS)
                     or len(header) != len(set(header))):
@@ -39,19 +45,23 @@ def read_csv(path: Path, service: BudgetService) -> Iterator[Transaction]:
                 yield tx
         except csv.Error as exc:
             raise LedgerError(f"CSV {reader.line_num}행: {exc}", "큰따옴표와 열 구분을 확인하세요.") from exc
+        finally:
+            csv.field_size_limit(original_limit)
 
 
 def import_csv(service: BudgetService, path: Path) -> int:
     service.store.check_csv_path(path)
     count = 0
-    # An empty SQLite filename requests a private temporary database on disk.
+    # 임시 데이터베이스에서 정렬하고, 모든 행을 검사한 뒤에만 원본과 합친다.
     with closing(sqlite3.connect("")) as staging:
         staging.execute("PRAGMA temp_store=FILE")
         staging.execute("CREATE TABLE incoming (date TEXT, record TEXT)")
-        for tx in read_csv(path, service):
-            staging.execute("INSERT INTO incoming VALUES (?, ?)",
-                            (tx.date, json.dumps(asdict(tx), ensure_ascii=False)))
-            count += 1
+        # DB에 쓰다가 중단돼도 파일을 닫고 CSV 길이 제한을 즉시 복원한다.
+        with closing(read_csv(path, service)) as transactions:
+            for tx in transactions:
+                record = json.dumps(asdict(tx), ensure_ascii=False)
+                staging.execute("INSERT INTO incoming VALUES (?, ?)", (tx.date, record))
+                count += 1
         if count:
             rows = staging.execute("SELECT record FROM incoming ORDER BY date DESC, rowid ASC")
             service.store.merge_transactions(Transaction.from_record(json.loads(row[0])) for row in rows)
