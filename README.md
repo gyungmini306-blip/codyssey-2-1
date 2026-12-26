@@ -11,9 +11,16 @@ Python 표준 라이브러리만으로 만든 **파일 기반 콘솔 가계부 �
 
 ---
 
-## 한눈에 보는 프로그램 구조
+## 핵심 개념 한눈에 알아보기 (과제 목표 Q&A)
 
-### 1) 4계층 모듈 구조 & 안전한 파일 저장
+**Q1. 파일 저장과 보너스(원자적 저장)는 어떻게 구현했나요?**
+- `data/` 폴더에 3개 JSONL 파일로 나눠 영구 저장하고, 수정·삭제 시 임시 파일에 먼저 다 쓴 뒤 `os.replace()`로 교체해 원본 데이터 손상을 막았습니다 ([`storage.py`](budget_app/storage.py#L15-L29), [`L54-L82`](budget_app/storage.py#L54-L82)).
+
+![3개 파일 저장과 원자적 교체 구조](images/storage-atomic.svg)
+
+**Q2. 클래스와 모듈 4계층은 각각 무슨 역할을 하나요?**
+- `models.py`(데이터 구조·검증), `storage.py`(JSONL 파일 저장), `service.py`(계산·업무 규칙), `cli.py`(명령 파싱·입출력)로 책임을 나눠 유지보수하기 쉽게 설계했습니다.
+
 ```mermaid
 flowchart TD
     U["터미널 명령 (python -m budget_app ...)"] --> D["@handle_errors 데코레이터 (공통 예외 처리)"]
@@ -27,7 +34,9 @@ flowchart TD
     STO --> F3["budgets.jsonl"]
 ```
 
-### 2) `yield` 제너레이터 스트리밍 흐름
+**Q3. `yield` 제너레이터로 스트리밍 처리한 이유는?**
+- 파일이 커져도 전체를 메모리에 올리지 않고 한 줄씩 처리하기 위해서입니다. 최신순 저장이라 `list -limit 5`도 앞에서 5줄만 읽고 끝납니다 ([`service.py`](budget_app/service.py#L35-L45)).
+
 ```mermaid
 flowchart LR
     F["transactions.jsonl (최신순 저장)"] -- "한 줄씩 yield" --> R["read_records"]
@@ -35,26 +44,11 @@ flowchart LR
     I -- "조건 일치만 yield" --> S["search / list -limit 5 (5건만 읽고 종료)"]
 ```
 
----
+**Q4. 데코레이터 분리와 Q5. 타입 힌트의 이점은?**
+- `@handle_errors` 데코레이터 한곳으로 오류 처리를 모아, 스택트레이스 대신 `[오류]` + `[힌트]`를 출력하고 종료 코드 `1`로 통일했습니다 ([`cli.py`](budget_app/cli.py#L24-L39)).
+- `summarize(month: str, top: int) -> Summary`처럼 타입 힌트로 입출력 약속을 명시해 가독성을 높이고 실수를 미리 잡습니다 ([`service.py`](budget_app/service.py#L101)).
 
-## 핵심 개념 한눈에 알아보기 (과제 목표 Q&A)
-
-**Q1. 파일 저장과 10가지 기능은 어떻게 구현했나요?**
-- `data/` 폴더에 `transactions.jsonl`·`categories.jsonl`·`budgets.jsonl` 3개 파일로 나눠 저장하고, CRUD·검색·요약·예산·카테고리·CSV 입출력을 모두 구현했습니다 ([`storage.py`](budget_app/storage.py#L54-L82)).
-
-**Q2. 클래스와 모듈 4계층은 각각 무슨 역할을 하나요?**
-- 위 구조도처럼 `models.py`(데이터 구조·검증), `storage.py`(JSONL 파일 저장), `service.py`(계산·업무 규칙), `cli.py`(명령 파싱·입출력)로 책임을 나눠 유지보수하기 쉽게 설계했습니다.
-
-**Q3. `yield` 제너레이터로 스트리밍 처리한 이유는?**
-- 파일이 커져도 전체를 메모리에 올리지 않고 한 줄씩 처리하기 위해서입니다. 최신순 저장이라 `list -limit 5`도 앞에서 5줄만 읽고 끝납니다 ([`service.py`](budget_app/service.py#L35-L45)).
-
-**Q4. 데코레이터로 무엇을 왜 분리했나요?**
-- 명령마다 `try/except`를 중복하지 않으려고 `@handle_errors` 한곳으로 오류 처리를 모았습니다. 오류 시 스택트레이스 대신 `[오류]` + `[힌트]`를 출력하고 종료 코드 `1`로 끝납니다 ([`cli.py`](budget_app/cli.py#L24-L39)).
-
-**Q5. 타입 힌트의 이점과 코드 예시는?**
-- `def summarize(self, month: str, top: int) -> Summary:`처럼 함수의 입출력 타입을 첫 줄만 보고 바로 알 수 있고, 실행 전에 타입 실수를 잡을 수 있습니다 ([`service.py`](budget_app/service.py#L101)).
-
-- **보너스 (저장 원자성 강화)**: 수정·삭제 시 임시 파일에 먼저 다 쓴 뒤 `os.replace()`로 교체해 중간 오류가 나도 원본 데이터가 깨지지 않습니다 ([`storage.py`](budget_app/storage.py#L15-L29)).
+![데코레이터와 타입 힌트 구조](images/decorator-typing.svg)
 
 ---
 
