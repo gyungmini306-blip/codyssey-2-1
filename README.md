@@ -11,13 +11,39 @@ Python 표준 라이브러리만으로 만든 **파일 기반 콘솔 가계부 �
 
 ---
 
+## 한눈에 보는 프로그램 구조
+
+### 1) 4계층 모듈 구조 & 안전한 파일 저장
+```mermaid
+flowchart TD
+    U["터미널 명령 (python -m budget_app ...)"] --> D["@handle_errors 데코레이터 (공통 예외 처리)"]
+    D --> CLI["cli.py (옵션 파싱 · 입출력)"]
+    CLI --> SVC["service.py (BudgetService · 계산 · 규칙)"]
+    CLI --> EXC["exchange.py (CSV 가져오기 · 내보내기)"]
+    SVC --> MOD["models.py (Transaction · 입력 검증)"]
+    SVC --> STO["storage.py (LedgerStore · 임시파일 + os.replace)"]
+    STO --> F1["transactions.jsonl"]
+    STO --> F2["categories.jsonl"]
+    STO --> F3["budgets.jsonl"]
+```
+
+### 2) `yield` 제너레이터 스트리밍 흐름
+```mermaid
+flowchart LR
+    F["transactions.jsonl (최신순 저장)"] -- "한 줄씩 yield" --> R["read_records"]
+    R -- "한 건씩 yield" --> I["iter_transactions"]
+    I -- "조건 일치만 yield" --> S["search / list -limit 5 (5건만 읽고 종료)"]
+```
+
+---
+
 ## 핵심 개념 한눈에 알아보기 (과제 목표 Q&A)
 
 **Q1. 파일 저장과 10가지 기능은 어떻게 구현했나요?**
 - `data/` 폴더에 `transactions.jsonl`·`categories.jsonl`·`budgets.jsonl` 3개 파일로 나눠 저장하고, CRUD·검색·요약·예산·카테고리·CSV 입출력을 모두 구현했습니다 ([`storage.py`](budget_app/storage.py#L54-L82)).
 
 **Q2. 클래스와 모듈 4계층은 각각 무슨 역할을 하나요?**
-- `models.py`(데이터 구조·검증), `storage.py`(JSONL 파일 저장), `service.py`(계산·업무 규칙), `cli.py`(명령 파싱·입출력)로 책임을 나눠 유지보수하기 쉽게 설계했습니다.
+- 위 구조도처럼 `models.py`(데이터 구조·검증), `storage.py`(JSONL 파일 저장), `service.py`(계산·업무 규칙), `cli.py`(명령 파싱·입출력)로 책임을 나눠 유지보수하기 쉽게 설계했습니다.
 
 **Q3. `yield` 제너레이터로 스트리밍 처리한 이유는?**
 - 파일이 커져도 전체를 메모리에 올리지 않고 한 줄씩 처리하기 위해서입니다. 최신순 저장이라 `list -limit 5`도 앞에서 5줄만 읽고 끝납니다 ([`service.py`](budget_app/service.py#L35-L45)).
