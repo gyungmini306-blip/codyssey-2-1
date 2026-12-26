@@ -1,41 +1,44 @@
 # 나만의 용돈 기입장 (`budget_app`)
 
-- **실행 환경**: Python 3.10 이상 (표준 라이브러리만 사용)
+- **실행 환경**: Python 3.10 이상 (추가 설치 없이 기본 기능만 사용)
 - **실행 방법**: `python -m budget_app <명령> [옵션]` (모든 명령 `-help` 지원)
 - **테스트 실행**: `python -m unittest discover -s tests -v`
 
 ## 과제 소개
-Python 표준 라이브러리만으로 만든 **파일 기반 콘솔 가계부 프로그램**입니다.
-터미널에서 **거래 추가·목록·검색·수정·삭제, 월별 요약, 예산 초과 경고, 카테고리 관리, CSV 가져오기/내보내기**까지 총 10가지 기능을 사용할 수 있습니다.
-데이터는 `./data/` 폴더의 JSONL 파일 3개(`transactions`, `categories`, `budgets`)에 영구 저장되며, **제너레이터 스트리밍, 데코레이터 예외 처리, 타입 힌트, 4계층 모듈 분리**와 보너스 **저장 원자성 강화**까지 적용했습니다.
+외부 프로그램 설치 없이 Python 기본 기능만으로 만든 **터미널 용돈 기입장(가계부)**입니다.
+수입·지출을 **추가·조회·검색·수정·삭제**할 수 있고, **한 달 요약, 예산 초과 경고, 카테고리 관리, 엑셀(CSV) 파일 가져오기/내보내기**까지 10가지 기능을 모두 지원합니다.
+프로그램을 꺼도 기록이 남도록 파일 3개로 나눠 저장하며, 중간에 오류가 나도 기록이 깨지지 않게 안전장치를 넣었습니다.
 
 ---
 
-## 핵심 개념 한눈에 알아보기 (과제 목표 Q&A)
+## 처음 보는 사람도 이해하는 핵심 개념 (과제 목표 Q&A)
 
-**Q1. 파일 저장과 보너스(원자적 저장)는 어떻게 구현했나요?**
-- `data/` 폴더에 3개 JSONL 파일로 나눠 영구 저장하고, 수정·삭제 시 임시 파일에 먼저 다 쓴 뒤 `os.replace()`로 교체해 원본 데이터 손상을 막았습니다 ([`storage.py`](budget_app/storage.py#L15-L29), [`L54-L82`](budget_app/storage.py#L54-L82)).
+**Q1. 파일 저장과 보너스(원자적 저장)는 어떻게 동작하나요?**
+- 💡 **쉽게 말해**: **거래장·항목표·예산표 공책 3권**에 나눠 적고, 내용을 고칠 때는 **연습장에 먼저 다 쓴 뒤 완벽할 때만 본 공책과 바꿔치기**합니다.
+- `./data/` 폴더에 JSONL 파일 3개로 영구 저장하며, `os.replace()`로 교체해 쓰다가 멈춰도 기존 기록이 안전하게 남습니다 ([`storage.py`](budget_app/storage.py#L15-L29), [`L54-L82`](budget_app/storage.py#L54-L82)).
 
 ![3개 파일 저장과 원자적 교체 구조](images/storage-atomic.svg)
 
-**Q2. 클래스와 모듈 4계층은 각각 무슨 역할을 하나요?**
-- `models.py`(데이터 구조·검증), `storage.py`(JSONL 파일 저장), `service.py`(계산·업무 규칙), `cli.py`(명령 파싱·입출력)로 책임을 나눠 유지보수하기 쉽게 설계했습니다.
+**Q2. 왜 파일과 클래스를 4계층으로 나눴나요?**
+- 💡 **쉽게 말해**: **식당의 역할 분담**과 같습니다. 한 사람이 다 하면 헷갈리고 고치기 어렵기 때문입니다.
+- `cli.py`(홀 서빙 · 입력/출력), `service.py`(주방장 · 계산/규칙), `storage.py`(창고 · 파일 저장), `models.py`(재료 검수 · 데이터 형식/검증)로 나눴습니다.
 
 ```mermaid
 flowchart TD
-    U["터미널 명령 (python -m budget_app ...)"] --> D["@handle_errors 데코레이터 (공통 예외 처리)"]
-    D --> CLI["cli.py (옵션 파싱 · 입출력)"]
-    CLI --> SVC["service.py (BudgetService · 계산 · 규칙)"]
+    U["터미널 명령 (python -m budget_app ...)"] --> D["@handle_errors 데코레이터 (입구 안전요원 · 예외 처리)"]
+    D --> CLI["cli.py (홀 서빙 · 옵션 파싱 · 입출력)"]
+    CLI --> SVC["service.py (주방장 · 계산 · 규칙)"]
     CLI --> EXC["exchange.py (CSV 가져오기 · 내보내기)"]
-    SVC --> MOD["models.py (Transaction · 입력 검증)"]
-    SVC --> STO["storage.py (LedgerStore · 임시파일 + os.replace)"]
+    SVC --> MOD["models.py (재료 검수 · 데이터 구조 · 검증)"]
+    SVC --> STO["storage.py (창고 관리 · 임시파일 + os.replace)"]
     STO --> F1["transactions.jsonl"]
     STO --> F2["categories.jsonl"]
     STO --> F3["budgets.jsonl"]
 ```
 
 **Q3. `yield` 제너레이터로 스트리밍 처리한 이유는?**
-- 파일이 커져도 전체를 메모리에 올리지 않고 한 줄씩 처리하기 위해서입니다. 최신순 저장이라 `list -limit 5`도 앞에서 5줄만 읽고 끝납니다 ([`service.py`](budget_app/service.py#L35-L45)).
+- 💡 **쉽게 말해**: **1,000쪽짜리 책을 한 번에 다 외우지 않고, 필요한 만큼 한 쪽씩 넘겨 읽는 것**과 같습니다.
+- 거래가 많아져도 메모리를 아끼기 위해 `yield`로 한 줄씩 읽고, 최신순 저장이라 `list -limit 5`는 앞에서 **딱 5줄만 읽고 끝납니다** ([`service.py`](budget_app/service.py#L35-L45)).
 
 ```mermaid
 flowchart LR
@@ -44,9 +47,9 @@ flowchart LR
     I -- "조건 일치만 yield" --> S["search / list -limit 5 (5건만 읽고 종료)"]
 ```
 
-**Q4. 데코레이터 분리와 Q5. 타입 힌트의 이점은?**
-- `@handle_errors` 데코레이터 한곳으로 오류 처리를 모아, 스택트레이스 대신 `[오류]` + `[힌트]`를 출력하고 종료 코드 `1`로 통일했습니다 ([`cli.py`](budget_app/cli.py#L24-L39)).
-- `summarize(month: str, top: int) -> Summary`처럼 타입 힌트로 입출력 약속을 명시해 가독성을 높이고 실수를 미리 잡습니다 ([`service.py`](budget_app/service.py#L101)).
+**Q4. 데코레이터와 Q5. 타입 힌트는 왜 썼나요?**
+- 💡 **데코레이터 = 매장 입구 안내원 한 명**: 명령마다 오류 처리 코드를 복붙하지 않고 `@handle_errors` 한곳으로 모아, 오류 시 어려운 에러 로그 대신 `[오류]` + `[힌트]`만 깔끔하게 보여줍니다 ([`cli.py`](budget_app/cli.py#L24-L39)).
+- 💡 **타입 힌트 = 택배 상자 겉면 스티커**: `summarize(month: str, top: int) -> Summary`처럼 "문자열·정수를 받아 요약 결과를 돌려준다"고 미리 적어둬서 실수를 줄입니다 ([`service.py`](budget_app/service.py#L101)).
 
 ![데코레이터와 타입 힌트 구조](images/decorator-typing.svg)
 
