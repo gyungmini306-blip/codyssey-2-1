@@ -1,137 +1,146 @@
-# 나만의 용돈 기입장
+# 나만의 용돈 기입장 (`budget_app`)
 
-터미널에 명령어를 입력해 수입과 지출을 기록하는 가계부입니다. 과제의 목표는 **거래를 파일에 안전하게 보관하고, 원하는 내역을 찾아 한 달 동안 쓴 금액을 계산하는 것**입니다.
+Python 3.10+ **표준 라이브러리만**으로 구현한 파일 기반 콘솔 가계부 프로그램입니다.
+이 문서만 순서대로 보면서 **실행 방법 → 과제 목표별 설계 설명 → 코드 위치**를 바로 설명할 수 있도록 정리했습니다.
 
-예를 들어 **한 달 예산이 10,000원인데 점심값으로 15,000원을 쓴 경우**를 살펴보겠습니다.
+---
 
-## 1. 점심값 기록하기
+## 1. 빠른 시작 및 실행 방법
 
-Python 3.10 이상에서 실행합니다. 별도로 설치할 라이브러리는 없습니다. 터미널에서 `budget_app` 폴더와 `README.md`가 함께 보이는 위치로 이동한 뒤 아래 명령을 입력합니다.
+- **실행 환경**: Python 3.10 이상 (외부 패키지 설치 불필요)
+- **실행 위치**: `budget_app` 폴더와 `README.md`가 있는 프로젝트 루트에서 실행합니다.
+- **도움말**: 모든 명령은 `-help` 옵션으로 사용법을 확인할 수 있습니다. (`python -m budget_app -help`, `python -m budget_app search -help`)
 
+### 기본 사용 흐름 예시 (예산 10,000원, 점심 지출 15,000원)
 ```bat
+:: 1) 대화형으로 거래 추가 (날짜/타입/카테고리/금액/메모/태그)
 python -m budget_app add
-```
 
-`python -m budget_app`은 가계부를 실행하고, 뒤에 붙은 `add`는 거래 한 건을 추가합니다. 프로그램이 묻는 순서대로 아래 값을 한 줄씩 입력합니다.
-
-| 입력 항목 | 입력값 | 의미 |
-| --- | --- | --- |
-| 날짜 | `2024-01-15` | 돈을 쓴 날 |
-| 타입 | `expense` | 지출을 뜻합니다. 수입은 `income`입니다. |
-| 카테고리 | `food` | 식비로 분류합니다. |
-| 금액 | `15000` | 15,000원을 쉼표 없이 입력합니다. |
-| 메모 | `점심` | 어디에 썼는지 기록합니다. |
-| 태그 | `식사,학교` | 나중에 찾을 수 있도록 표시합니다. |
-
-메모와 태그는 Enter로 건너뛸 수 있습니다. 저장하면 거래마다 `TX-`로 시작하는 고유 번호가 생깁니다. 같은 날 같은 금액을 두 번 써도 이 번호로 구분해 수정하거나 삭제할 수 있습니다.
-
-## 2. 식비만 찾아보기
-
-```bat
+:: 2) 식비 카테고리만 스트리밍 검색
 python -m budget_app search -category food
-```
 
-`search`는 거래를 찾는 명령이고, `-category food`는 식비만 골라 달라는 조건입니다. 식비, 교통비, 식비 순으로 기록돼 있다면 교통비를 건너뛰고 식비 두 건만 보여 줍니다.
-
-[검색 코드](budget_app/service.py#L35-L41)는 다음과 같이 동작합니다.
-
-```python
-for tx in self.store.iter_transactions():
-    if filters.matches(tx):
-        yield tx
-```
-
-첫 줄에서 거래를 한 건 읽고, 둘째 줄에서 조건에 맞는지 검사합니다. 맞으면 셋째 줄의 `yield`가 그 거래를 출력하는 쪽에 건넵니다. 다음 거래가 필요해지면 멈춘 곳에서 이어서 읽습니다.
-
-이렇게 값을 하나씩 건네는 함수를 **제너레이터**라고 합니다. 파일 전체를 한꺼번에 메모리에 올릴 필요가 없습니다. 거래를 최신순으로 저장하므로 `list -limit 5`는 최대 다섯 건만 읽으면 됩니다.
-
-## 3. 한 달 예산과 지출 비교하기
-
-첫 번째 명령으로 1월 예산을 10,000원으로 정하고, 두 번째 명령으로 1월 합계와 지출이 큰 항목을 최대 3개까지 확인합니다.
-
-```bat
+:: 3) 1월 예산 설정 및 월별 요약(초과 경고 확인)
 python -m budget_app budget set -month 2024-01 -amount 10000
 python -m budget_app summary -month 2024-01 -top 3
 ```
+- `add`에서 금액에 `0`이나 잘못된 날짜를 입력하면 **틀린 항목만 다시 입력**받습니다.
+- 위 예시에서 수입 0원, 지출 15,000원, 예산 10,000원이면 잔액 `-15,000원`, 예산 사용률 `150.0%`, `5,000원 초과 경고`가 출력됩니다.
 
-1월에 앞에서 입력한 점심값 한 건만 있으면 다음과 같이 계산됩니다.
+---
 
-| 항목 | 계산 | 결과 |
+## 2. 과제 목표별 핵심 설명 (발표·리뷰 가이드)
+
+### 2-1. 파일 기반 영구 저장(JSONL)과 CRUD · 검색 · 요약 · 입출력
+- **저장 구조**: 첫 실행 시 `./data`(또는 `-data-dir`로 지정한 경로)에 **3개 파일**이 자동 생성됩니다.
+  - `transactions.jsonl`: 거래 내역(한 줄 = JSON 객체 1건, 거래일 최신순 유지)
+  - `categories.jsonl`: 등록된 카테고리(초기 기본값: `food`, `transport`, `rent`, `salary`, `etc`)
+  - `budgets.jsonl`: 월별 예산(`month`, `amount`)
+- **보너스 과제 · 저장 원자성 강화** ([`storage.py`](budget_app/storage.py#L15-L29)):
+  - 거래를 추가·수정·삭제할 때 원본 파일을 바로 덮어쓰지 않고, 같은 폴더의 임시 파일에 모두 쓴 뒤 `fsync()` + `os.replace()`로 교체합니다.
+  - 도중에 오류가 나도 원본 데이터가 깨지지 않으며, `.ledger.lock` 파일 잠금으로 동시 실행 충돌도 막습니다 ([`storage.py`](budget_app/storage.py#L62-L82)).
+
+### 2-2. 클래스 · 모듈 구조화와 계층별 책임 분리
+한 파일에 코드를 몰아넣지 않고 **CLI → 서비스 → 저장소 / 모델 / CSV 입출력**으로 역할을 분리해, 입출력 방식이 바뀌어도 업무 규칙이나 저장 로직을 건드리지 않게 설계했습니다.
+
+| 계층 / 모듈 | 핵심 클래스 · 함수 | 맡은 책임 |
 | --- | --- | --- |
-| 잔액 | 수입 0원 − 지출 15,000원 | −15,000원 |
-| 예산 사용률 | 지출 15,000원 ÷ 예산 10,000원 × 100 | 150.0% |
-| 예산 초과액 | 지출 15,000원 − 예산 10,000원 | 5,000원 |
+| 진입점 [`__main__.py`](budget_app/__main__.py) | `main()` 호출 | `python -m budget_app` 실행 진입점 및 종료 코드 반환 |
+| CLI [`cli.py`](budget_app/cli.py) | `Parser`, `@handle_errors`, `main()` | `-` 옵션 파싱, 대화형 입력, 결과 출력, 공통 예외 처리 |
+| 서비스 [`service.py`](budget_app/service.py) | `BudgetService`, `Summary` | 거래 추가·검색·수정·삭제, 사용 중 카테고리 삭제 차단, 월별 합계/TOP N 계산 |
+| 저장소 [`storage.py`](budget_app/storage.py) | `LedgerStore`, `atomic_text`, `read_records` | JSONL 3개 파일 읽기/쓰기, 스트리밍 조회, 최신순 병합(`heapq.merge`), 원자적 교체·잠금 |
+| 모델 [`models.py`](budget_app/models.py) | `Transaction`, `Filters`, `LedgerError` | `@dataclass(frozen=True)` 불변 데이터 구조 정의 및 날짜/금액/타입/카테고리 검증 |
+| 입출력 [`exchange.py`](budget_app/exchange.py) | `read_csv`, `import_csv`, `export_csv` | UTF-8 CSV 헤더/행 검증, 일괄 가져오기(오류 시 전체 취소), 기간별 내보내기 |
 
-**예산은 한 달 동안 쓰기로 정한 한도입니다.** 예산을 설정해도 수입은 늘지 않습니다. 이 예시에서는 지출이 한도를 넘었기 때문에 5,000원 초과 경고가 나옵니다.
+### 2-3. `yield` 제너레이터로 대용량 파일을 스트리밍 처리하는 이유와 방식
+- **왜 사용하는가?**
+  - `readlines()`나 리스트로 파일 전체를 한 번에 메모리에 올리면, 거래가 수십만 건 쌓였을 때 메모리 사용량이 급격히 커집니다.
+  - `yield` 제너레이터는 **필요한 순간에 한 줄씩만 읽고 전달**하므로 메모리 사용량이 일정합니다.
+- **이 프로젝트의 스트리밍 체인**:
+  1. [`read_records`](budget_app/storage.py#L32-L41): 파일에서 한 줄씩 JSON 파싱 후 `yield`
+  2. [`iter_transactions`](budget_app/storage.py#L117-L128): `read_records`를 받아 `Transaction`으로 검증 후 `yield`
+  3. [`search`](budget_app/service.py#L35-L41): 조건(`filters.matches(tx)`)에 맞는 거래만 `yield`
+  4. [`latest`](budget_app/service.py#L43-L45): 파일이 최신순으로 저장되어 있으므로 `itertools.islice(..., limit)`로 요청 건수(예: 5건)만 읽고 즉시 중단
 
-## 4. 잘못된 입력과 저장 오류 처리하기
+  ```python
+  # budget_app/service.py
+  def search(self, filters: Filters) -> Iterator[Transaction]:
+      for tx in self.store.iter_transactions():
+          if filters.matches(tx):
+              yield tx
+  ```
 
-- **입력 검사** — 거래를 추가할 때 금액에 0을 입력하면 금액만 다시 묻습니다. 앞에서 입력한 날짜와 카테고리는 그대로 유지합니다.
-- **보너스 · 저장 원자성 강화** — [저장 함수](budget_app/storage.py#L16-L29)는 거래를 수정하거나 삭제할 때 결과를 임시 파일에 먼저 씁니다. 끝까지 쓴 뒤 `os.replace`로 원본을 교체합니다. 도중에 쓰기가 실패하면 원래 거래 내역이 남습니다.
+### 2-4. 데코레이터로 공통 관심사(예외 처리 · 종료 코드)를 분리한 이유
+- **왜 사용하는가?**
+  - `add`, `list`, `search`, `update`, `delete`, `import`, `export`마다 `try/except`를 중복 작성하면 코드가 길어지고 오류 출력 형식이 제각각이 됩니다.
+  - 공통 관심사를 데코레이터 한 곳으로 모으면 **핵심 로직은 정상 흐름에만 집중**할 수 있고, 어떤 명령에서 오류가 나도 일관된 `[오류]` + `[힌트]` 메시지와 종료 코드(`1`)를 보장합니다.
+- **구현 위치** ([`cli.py`](budget_app/cli.py#L24-L39), [`L216-L217`](budget_app/cli.py#L216-L217)):
+  - `@handle_errors`가 `main()`을 감싸 `LedgerError`, `EOFError/KeyboardInterrupt`, `UnicodeError`, `OSError`를 잡아 스택트레이스 없이 원인과 해결 힌트를 출력하고 종료 코드 `1`을 반환합니다.
+  - `@wraps(func)`를 사용해 원래 함수의 이름과 메타데이터를 유지합니다.
 
-## 코드 구성
+### 2-5. 타입 힌트로 입출력 계약을 명확히 했을 때의 이점
+- **이점**:
+  1. **코드 가독성**: 함수 본문을 다 읽지 않아도 매개변수 타입과 반환값 구조를 바로 알 수 있습니다.
+  2. **실수 조기 발견**: IDE나 정적 분석 도구가 잘못된 타입 전달(예: `int` 자리에 `str` 전달, `None` 처리 누락)을 실행 전에 경고합니다.
+  3. **계층 간 계약 명확화**: `storage` → `service` → `cli`로 넘어가는 데이터 형태(`Iterator[Transaction]`, `Summary`, `dict[str, int]`)가 분명해져 유지보수가 쉬워집니다.
+- **실제 코드 예시** ([`service.py`](budget_app/service.py#L101)):
+  ```python
+  def summarize(self, month: str, top: int) -> Summary:
+  ```
+  - `month: str`, `top: int`를 받아 `Summary`(총수입·총지출·건수·TOP N·예산) 객체를 반환한다는 계약이 시그니처에 드러납니다. (실제 값의 유효성은 `valid_month`, `positive_int`가 런타임에 별도 검증)
 
-| 파일 | 역할 |
+---
+
+## 3. 전체 명령어 및 옵션 정리
+
+모든 옵션은 리눅스 표준 `-`로 통일되어 있습니다(`--`도 호환). `update`는 **옵션 기반 방식**으로 고정되어 있습니다.
+
+| 명령 예시 (`python -m budget_app ...`) | 동작 설명 |
 | --- | --- |
-| [`__main__.py`](budget_app/__main__.py) | 프로그램을 시작합니다. |
-| [cli.py](budget_app/cli.py) | `argparse`로 명령과 옵션을 구분하고 결과를 출력합니다. |
-| [models.py](budget_app/models.py) | 거래 한 건과 검색 조건의 형식을 정하고 입력값을 검사합니다. |
-| [service.py](budget_app/service.py) | 거래를 추가·조회·수정·삭제하고 월별 합계를 계산합니다. |
-| [storage.py](budget_app/storage.py) | 파일에서 거래를 읽고 변경 결과를 저장합니다. |
-| [exchange.py](budget_app/exchange.py) | CSV 파일로 거래를 가져오거나 내보냅니다. |
+| `add` | 대화형으로 거래 추가 후 고유 ID(`TX-...`) 출력 |
+| `list -limit 5` | 최신순 거래 목록 조회 (기본 10건, 스트리밍) |
+| `search -from 2024-01-01 -to 2024-01-31 -type expense -category food -q 점심 -tag 학교` | 조건에 맞는 거래 최신순 조회 (기간 양끝 포함, 스트리밍) |
+| `summary -month 2024-01 -top 3` | 월별 총수입/총지출/잔액, 지출 TOP N, 예산 사용률 및 초과 경고 |
+| `budget set -month 2024-01 -amount 10000` | 월 예산 설정 (`budget get -month 2024-01`로 조회) |
+| `category add -name 간식` | 카테고리 추가 (`category list` 조회, `category remove -name 간식`은 사용 중이면 차단) |
+| `update -id TX-실제ID -amount 12000` | 옵션(`-date`, `-type`, `-category`, `-amount`, `-memo`, `-tags`)으로 지정 필드만 수정 |
+| `delete -id TX-실제ID` | 해당 ID 거래 삭제 (없는 ID는 오류 메시지 출력) |
+| `import -from input.csv` | CSV 일괄 등록 후 건수 출력 (잘못된 행 발견 시 전체 취소) |
+| `export -out result.csv -month 2024-01` | 지정 월 또는 `-from YYYY-MM-DD -to YYYY-MM-DD` 범위 내보내기 |
 
-**클래스**는 같은 종류의 정보를 일정한 형식으로 묶는 틀입니다. 예를 들어 `Transaction`은 점심값 한 건의 날짜, 금액, 메모 등을 한데 묶습니다. `@dataclass`를 붙이면 파이썬이 이 값들을 받아 객체를 만드는 초기화 함수를 자동으로 작성합니다.
+- **저장 경로 변경**: 모든 명령에 `-data-dir 경로` 옵션 사용 가능 (기본값 `./data`)
+- **종료 코드**: 성공 `0`, 입력·파일 오류 `1`, 명령 문법 오류 `2`
 
-**데코레이터**는 기존 함수에 공통 동작을 덧붙입니다. [실행 함수 위의 `@handle_errors`](budget_app/cli.py#L216-L217)는 여러 명령에서 발생하는 오류를 [한곳에서 처리](budget_app/cli.py#L24-L39)해 원인과 해결 방법을 보여 줍니다.
+---
 
-**타입 힌트**는 함수가 어떤 값을 받고 무엇을 돌려주는지 표시합니다. [월별 요약 함수](budget_app/service.py#L101)의 `month: str`은 월을 문자열로, `top: int`는 순위 개수를 정수로 받는다는 뜻입니다. `-> Summary`는 집계 결과를 돌려준다는 뜻입니다. 날짜와 금액이 올바른지는 별도 코드가 검사합니다.
+## 4. 저장 파일 형식 및 Import/Export CSV 스키마
 
-## 참고 자료
-
-<details>
-<summary><strong>전체 명령어와 사용 예시</strong></summary>
-
-각 예시 앞에 `python -m budget_app`을 붙입니다. 모든 하위 명령에서 `-help`로 사용법을 볼 수 있습니다. `TX-실제ID`는 목록에 표시된 거래 번호 전체로 바꿉니다.
-
-| 명령 예시 | 동작 |
+### 저장 파일 (UTF-8 JSONL, 기본 `./data/`)
+| 파일 | 저장 필드 |
 | --- | --- |
-| `add` | 거래 입력 후 고유 ID 발급 |
-| `list -limit 5` | 거래일이 최신인 순서로 조회. 기본 10건 |
-| `search -from 2024-01-01 -to 2024-01-31 -type expense -category food -q 점심 -tag 학교` | 기간 양끝 포함. 입력한 조건을 모두 만족하는 거래만 출력 |
-| `summary -month 2024-01 -top 3` | 총수입, 총지출, 잔액, 지출 상위 항목과 예산 사용률 |
-| `budget set -month 2024-01 -amount 10000` | 월 예산 설정 또는 변경. 조회는 `budget get -month 2024-01` |
-| `category add -name 간식` | `category list`로 조회. `category remove -name 간식`은 미사용 항목만 삭제 |
-| `update -id TX-실제ID -amount 12000` | 옵션으로 지정한 값만 수정. ID 유지 |
-| `delete -id TX-실제ID` | 해당 거래 삭제 |
-| `import -from input.csv` | CSV를 검사한 뒤 새 ID로 등록하고 건수 출력 |
-| `export -out result.csv -month 2024-01` | 지정 월을 저장. 월 대신 `-from 2024-01-01 -to 2024-01-07`도 가능 |
+| `transactions.jsonl` | `id`, `date`, `type`, `category`, `amount`, `memo`, `tags`(문자열 배열) |
+| `categories.jsonl` | `name` |
+| `budgets.jsonl` | `month`, `amount` |
 
-- 메모는 일부 단어로 검색할 수 있습니다. 태그는 개별 태그와 정확히 일치해야 합니다.
-- 수정 옵션은 `-date`, `-type`, `-category`, `-amount`, `-memo`, `-tags`입니다.
-- 종료 코드는 성공 0, 입력·파일 오류 1, 명령 문법 오류 2입니다.
-
-</details>
-
-<details>
-<summary><strong>저장 파일과 CSV 형식</strong></summary>
-
-첫 거래를 기록하면 실행 위치의 `data/` 폴더에 파일이 만들어집니다. `-data-dir 경로`로 저장 위치를 바꿀 수 있습니다. 저장 형식은 한 줄에 JSON 객체 하나를 담는 UTF-8 JSONL입니다.
-
-| 파일 | 한 줄에 저장하는 값 |
-| --- | --- |
-| `transactions.jsonl` | id, date, type, category, amount, memo, tags 배열 |
-| `categories.jsonl` | name. 기본값은 food, transport, rent, salary, etc |
-| `budgets.jsonl` | month, amount |
-
-CSV는 쉼표로 열을 구분해 다른 프로그램과 데이터를 주고받는 파일입니다. 첫 줄에 열 이름을 씁니다. 날짜(YYYY-MM-DD), 유형(income 또는 expense), 등록된 카테고리, 금액(양의 정수)은 필수입니다. 메모와 태그는 선택입니다.
+### CSV 스키마 (UTF-8, 헤더 포함)
+| column | required | 설명 |
+| --- | --- | --- |
+| `date` | Y | `YYYY-MM-DD` |
+| `type` | Y | `income` 또는 `expense` |
+| `category` | Y | 등록된 카테고리 |
+| `amount` | Y | 양의 정수 |
+| `memo` | N | 문자열 |
+| `tags` | N | 쉼표(`,`) 구분 문자열 |
 
 ```csv
 date,type,category,amount,memo,tags
 2024-01-15,expense,food,15000,점심,"식사,학교"
 ```
 
-가져올 CSV만 메모리에서 날짜순으로 정렬합니다. 잘못된 행이 있으면 행 번호와 원인을 알리고 전체 등록을 취소합니다. 내보내기는 UTF-8 BOM으로 저장합니다.
+---
 
-</details>
+## 5. 테스트 실행
 
-자동 테스트는 `python -m unittest discover -s tests -v`로 실행합니다. 테스트 데이터는 임시 폴더에 저장합니다.
+```bat
+python -m unittest discover -s tests -v
+```
+임시 폴더에서 CRUD, 스트리밍, 예산/요약, CSV 입출력, 원자적 파일 교체 실패 복구 등 16개 테스트를 검증합니다.
