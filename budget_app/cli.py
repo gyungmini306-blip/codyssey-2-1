@@ -143,10 +143,10 @@ def show_transactions(rows: Iterable[Transaction]) -> None:
     found = False
     for tx in rows:
         if not found:
-            print(f"{'ID':<11} | {'날짜':<8} | {'타입':<5} | 카테고리 | 금액 | 메모 | 태그")
+            print(f"{'ID':<15} | {'날짜':<8} | {'타입':<5} | 카테고리 | 금액 | 메모 | 태그")
             found = True
         memo = " ".join(tx.memo.splitlines())
-        print(f"{tx.id:<11} | {tx.date:<10} | {tx.type:<7} | {tx.category} | {tx.amount:,}원 | {memo} | {', '.join(tx.tags)}")
+        print(f"{tx.id:<15} | {tx.date:<10} | {tx.type:<7} | {tx.category} | {tx.amount:,}원 | {memo} | {', '.join(tx.tags)}")
     if not found:
         print("데이터 없음")
 
