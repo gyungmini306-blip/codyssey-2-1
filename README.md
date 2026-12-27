@@ -3,8 +3,16 @@
 - **실행 환경**: Python 3.10 이상 (추가 설치 없이 기본 라이브러리만 사용)
 - **실행 위치**: **`budget_app` 폴더와 `README.md`가 같이 보이는 폴더**에서 실행해야 합니다.
   - *(GitHub ZIP을 풀었을 때 폴더가 한 겹 더 감싸져 있다면 한 번 더 안으로 들어가서, 폴더 주소창에 `cmd`를 입력해 터미널을 여세요.)*
-- **실행 확인**: `python -m budget_app -help` *(Windows에서 `python`이 안 되면 `py -m budget_app -help` 사용)*
-- **테스트 실행**: `python -m unittest discover -s tests -v`
+
+**실행 확인** *(Windows에서 `python`이 안 되면 `py`로 실행)*
+```bat
+python -m budget_app -help
+```
+
+**자동 테스트 실행 (16개 테스트)**
+```bat
+python -m unittest discover -s tests -v
+```
 
 ## 과제 소개
 외부 라이브러리 없이 파이썬 기본 기능만으로 만든 **터미널 용돈 기입장(가계부)**입니다.
