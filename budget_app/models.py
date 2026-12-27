@@ -75,9 +75,9 @@ class Transaction:
     @classmethod
     def create(cls, date: str, type: str, category: str, amount: str | int,
                memo: str = "", tags: str = "", *, tx_id: str | None = None) -> "Transaction":
-        # 새 거래에만 고유 ID를 발급한다. 파일을 읽거나 수정할 때는 기존 ID를 쓴다.
+        # 새 거래에만 짧은 고유 ID(TX- + 8자리)를 발급한다. 파일을 읽거나 수정할 때는 기존 ID를 쓴다.
         return cls(
-            id=tx_id or "TX-" + uuid4().hex,
+            id=tx_id or "TX-" + uuid4().hex[:8],
             date=valid_date(date),
             type=valid_type(type),
             category=category_name(category),
