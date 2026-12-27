@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 155" width="760" height="155" font-family="'Malgun Gothic', 'Segoe UI', sans-serif">
+  <rect width="760" height="155" rx="14" fill="#f8faf9" stroke="#d5e2dc" stroke-width="2"/>
+  <text x="24" y="34" font-size="15" font-weight="700" fill="#2c6fbb">타입 힌트 — 함수 첫 줄에 적어두는 입출력 약속 (월별 요약 예시)</text>
+
+  <rect x="24" y="54" width="210" height="76" rx="8" fill="#ffffff" stroke="#4a90d9" stroke-width="1.5"/>
+  <text x="129" y="80" text-anchor="middle" font-size="13" font-weight="700" fill="#1d5fa7">1. 입력 약속</text>
+  <text x="129" y="102" text-anchor="middle" font-size="12" fill="#333">조회 월 (문자열)</text>
+  <text x="129" y="120" text-anchor="middle" font-size="12" fill="#333">순위 개수 (정수)</text>
+
+  <text x="255" y="98" text-anchor="middle" font-size="20" font-weight="700" fill="#2c6fbb">→</text>
+
+  <rect x="276" y="54" width="208" height="76" rx="8" fill="#eef6ff" stroke="#4a90d9" stroke-width="1.5"/>
+  <text x="380" y="86" text-anchor="middle" font-size="13" font-weight="700" fill="#1d5fa7">월별 요약 함수</text>
+  <text x="380" y="110" text-anchor="middle" font-size="11" fill="#444">첫 줄만 보고도 타입 파악</text>
+
+  <text x="505" y="98" text-anchor="middle" font-size="20" font-weight="700" fill="#176248">→</text>
+
+  <rect x="526" y="54" width="210" height="76" rx="8" fill="#e6f3ec" stroke="#176248" stroke-width="1.5"/>
+  <text x="631" y="80" text-anchor="middle" font-size="13" font-weight="700" fill="#176248">2. 출력 약속</text>
+  <text x="631" y="102" text-anchor="middle" font-size="12" fill="#333">요약 결과 묶음</text>
+  <text x="631" y="120" text-anchor="middle" font-size="11" fill="#555">(수입 · 지출 · 순위 · 예산)</text>
+</svg>

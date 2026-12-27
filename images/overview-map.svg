@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 250" width="760" height="250" font-family="'Malgun Gothic', 'Segoe UI', sans-serif">
+  <rect width="760" height="250" rx="14" fill="#f8faf9" stroke="#d5e2dc" stroke-width="2"/>
+  <text x="24" y="34" font-size="16" font-weight="700" fill="#176248">나만의 용돈 기입장 — 핵심 기능 &amp; 구조 한눈에 보기</text>
+
+  <!-- Top row: 5 features -->
+  <rect x="24" y="54" width="134" height="58" rx="8" fill="#ffffff" stroke="#b8cec4"/>
+  <text x="91" y="78" text-anchor="middle" font-size="12" font-weight="700" fill="#176248">1. 거래 추가</text>
+  <text x="91" y="98" text-anchor="middle" font-size="11" fill="#555">대화형 입력 · ID 발급</text>
+
+  <rect x="169" y="54" width="134" height="58" rx="8" fill="#ffffff" stroke="#b8cec4"/>
+  <text x="236" y="78" text-anchor="middle" font-size="12" font-weight="700" fill="#176248">2. 목록 · 검색</text>
+  <text x="236" y="98" text-anchor="middle" font-size="11" fill="#555">최신순 · 한 줄씩 읽기</text>
+
+  <rect x="314" y="54" width="134" height="58" rx="8" fill="#ffffff" stroke="#b8cec4"/>
+  <text x="381" y="78" text-anchor="middle" font-size="12" font-weight="700" fill="#176248">3. 수정 · 삭제</text>
+  <text x="381" y="98" text-anchor="middle" font-size="11" fill="#555">고유 ID로 안전 처리</text>
+
+  <rect x="459" y="54" width="134" height="58" rx="8" fill="#ffffff" stroke="#b8cec4"/>
+  <text x="526" y="78" text-anchor="middle" font-size="12" font-weight="700" fill="#176248">4. 월 요약 · 예산</text>
+  <text x="526" y="98" text-anchor="middle" font-size="11" fill="#555">지출 순위 · 초과 경고</text>
+
+  <rect x="604" y="54" width="132" height="58" rx="8" fill="#ffffff" stroke="#b8cec4"/>
+  <text x="670" y="78" text-anchor="middle" font-size="12" font-weight="700" fill="#176248">5. 분류 · CSV</text>
+  <text x="670" y="98" text-anchor="middle" font-size="11" fill="#555">카테고리 · 파일 입출력</text>
+
+  <!-- Bottom strip: 4 design pillars -->
+  <text x="24" y="148" font-size="13" font-weight="700" fill="#34495e">핵심 설계 포인트 4가지</text>
+
+  <rect x="24" y="162" width="170" height="64" rx="8" fill="#e6f3ec" stroke="#176248" stroke-width="1.3"/>
+  <text x="109" y="188" text-anchor="middle" font-size="13" font-weight="700" fill="#176248">3개 파일 영구 저장</text>
+  <text x="109" y="210" text-anchor="middle" font-size="11" fill="#444">거래 · 카테고리 · 예산</text>
+
+  <rect x="205" y="162" width="170" height="64" rx="8" fill="#eef6ff" stroke="#4a90d9" stroke-width="1.3"/>
+  <text x="290" y="188" text-anchor="middle" font-size="13" font-weight="700" fill="#1d5fa7">4계층 역할 분리</text>
+  <text x="290" y="210" text-anchor="middle" font-size="11" fill="#444">입출력 · 계산 · 저장 · 검수</text>
+
+  <rect x="386" y="162" width="170" height="64" rx="8" fill="#f6eefb" stroke="#8e44ad" stroke-width="1.3"/>
+  <text x="471" y="188" text-anchor="middle" font-size="13" font-weight="700" fill="#7d3c98">스트리밍 · 데코레이터</text>
+  <text x="471" y="210" text-anchor="middle" font-size="11" fill="#444">한 줄씩 읽기 · 오류 통합</text>
+
+  <rect x="567" y="162" width="169" height="64" rx="8" fill="#fff8eb" stroke="#d99429" stroke-width="1.3"/>
+  <text x="651" y="188" text-anchor="middle" font-size="13" font-weight="700" fill="#a86a08">보너스 · 안전 저장</text>
+  <text x="651" y="210" text-anchor="middle" font-size="11" fill="#444">임시 파일 후 교체</text>
+</svg>
