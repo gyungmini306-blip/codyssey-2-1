@@ -12,9 +12,12 @@ from typing import Iterable, Iterator, TextIO
 from .models import LedgerError, Transaction, category_name, positive_int, valid_month
 
 
+# [보너스: 저장 원자성 강화]
+# 원본 파일에 바로 덮어쓰다 도중에 오류가 나면 기존 기록이 깨질 수 있다.
+# 같은 폴더의 임시 파일에 끝까지 쓴 뒤 fsync + os.replace로 한 번에 교체해,
+# 중간에 실패하면 임시 파일만 삭제되고 원본 파일은 그대로 안전하게 남는다.
 @contextmanager
 def atomic_text(path: Path, *, encoding: str = "utf-8") -> Iterator[TextIO]:
-    # 보너스: 원본과 같은 폴더에 임시 파일을 만들고 쓰기가 모두 끝나면 교체한다.
     tmp = tempfile.NamedTemporaryFile(
         mode="w", dir=path.parent, prefix=".ledger-", suffix=".tmp",
         encoding=encoding, newline="", delete=False
@@ -52,6 +55,10 @@ def write_records(path: Path, rows: Iterable[dict]) -> None:
             stream.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
+# [Q1: 3개 JSONL 파일 영구 저장 및 동시 실행 방지]
+# 일반 JSON은 파일 전체가 하나의 목록이라 한 줄씩 읽기 어렵지만,
+# JSONL은 한 줄이 거래 1건이라 대용량도 한 줄씩 읽기 좋고 태그 배열도 그대로 저장된다.
+# 거래·카테고리·예산 3개 파일로 분리 저장하며, .ledger.lock 파일 잠금으로 동시 수정 충돌을 막는다.
 class LedgerStore:
     def __init__(self, directory: Path) -> None:
         self.directory = directory

@@ -20,7 +20,10 @@ def error_message(message: str, hint: str) -> None:
     print(f"[오류] {message}\n[힌트] {hint}", file=sys.stderr)
 
 
-# 데코레이터로 모든 명령의 오류 안내와 종료 코드를 한곳에서 처리한다.
+# [Q4: 데코레이터로 공통 오류 처리 분리]
+# 명령마다 try/except를 중복하지 않고, main() 바깥을 감싸 모든 예외를 한곳에서 처리한다.
+# @wraps(func)는 감싼 뒤에도 원래 함수(main)의 이름과 정보를 유지해 준다.
+# 오류 시 스택트레이스 대신 [오류]+[힌트]를 출력하며, 종료 코드는 정상 0 / 입력·파일 오류 1 / 문법 오류 2다.
 def handle_errors(func: Callable[..., int]) -> Callable[..., int]:
     @wraps(func)
     def wrapped(argv: list[str] | None = None) -> int:

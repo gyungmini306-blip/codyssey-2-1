@@ -62,6 +62,10 @@ def parse_tags(value: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(tags))
 
 
+# [Q2: 데이터 모델과 불변 dataclass]
+# @dataclass는 __init__ 같은 반복 코드를 자동 생성해 주고,
+# frozen=True는 한 번 만든 거래 객체의 값이 중간에 실수로 바뀌지 않게(불변) 보호한다.
+# 실행 중 값 검사(날짜 형식, 양수 금액, 거래 타입 등)는 위 검증 함수들이 담당한다.
 @dataclass(frozen=True)
 class Transaction:
     id: str

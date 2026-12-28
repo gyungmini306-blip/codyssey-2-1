@@ -32,16 +32,19 @@ class BudgetService:
         self.require_category(tx.category, self.store.category_names())
         self.store.merge_transactions((tx,))
 
+    # [Q3: yield 제너레이터 스트리밍]
+    # return은 결과를 리스트로 다 만들어 메모리에 올리지만,
+    # yield는 조건에 맞는 거래를 1건씩 건네고 잠시 멈췄다가 다음 요청 때 이어서 읽는다.
     def search(self, filters: Filters) -> Iterator[Transaction]:
         if filters.category is not None:
             self.require_category(filters.category, self.store.category_names())
-        # 조건이 맞는 거래만 한 건씩 호출한 곳으로 보낸다.
         for tx in self.store.iter_transactions():
             if filters.matches(tx):
                 yield tx
 
+    # 저장할 때부터 날짜 최신순을 유지(heapq.merge)하므로,
+    # islice로 앞에서 요청 건수(예: 5건)만 읽고 나머지 줄은 읽지 않고 즉시 종료한다.
     def latest(self, limit: int) -> Iterator[Transaction]:
-        # 파일이 최신순이므로 요청한 개수까지만 읽으면 된다.
         yield from islice(self.store.iter_transactions(), limit)
 
     def find(self, tx_id: str) -> Transaction:
@@ -98,6 +101,10 @@ class BudgetService:
         self.store.save_budgets(budgets)
         return value
 
+    # [Q5: 타입 힌트와 입출력 약속]
+    # month(문자열)와 top(정수)을 받아 Summary 객체를 돌려준다는 약속이 첫 줄에 드러난다.
+    # 타입 힌트는 실행 중 강제 검사가 아니라 실행 전 편집기·검사 도구가 실수를 미리 알려주는 용도이며,
+    # 실제 실행 중 값 오류는 models.py의 검증 함수가 따로 잡는다.
     def summarize(self, month: str, top: int) -> Summary:
         income = expense = count = 0
         by_category: Counter[str] = Counter()
