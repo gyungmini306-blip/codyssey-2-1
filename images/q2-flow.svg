@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 220" width="760" height="220" font-family="'Malgun Gothic', 'Segoe UI', sans-serif">
+  <rect width="760" height="220" rx="14" fill="#f8faf9" stroke="#d5e2dc" stroke-width="2"/>
+  <text x="24" y="34" font-size="15" font-weight="700" fill="#176248">명령어 1번 실행 시 코드 동작 순서 (4계층 흐름)</text>
+
+  <!-- Step 1 -->
+  <rect x="24" y="54" width="124" height="72" rx="8" fill="#edf0f2" stroke="#6c7a89" stroke-width="1.5"/>
+  <text x="86" y="78" text-anchor="middle" font-size="12" font-weight="700" fill="#34495e">1. 시작점</text>
+  <text x="86" y="98" text-anchor="middle" font-size="11" fill="#222">__main__.py</text>
+  <text x="86" y="116" text-anchor="middle" font-size="10" fill="#555">main() 호출</text>
+
+  <text x="160" y="96" text-anchor="middle" font-size="18" font-weight="700" fill="#176248">→</text>
+
+  <!-- Step 2 -->
+  <rect x="172" y="54" width="134" height="72" rx="8" fill="#f6eefb" stroke="#8e44ad" stroke-width="1.5"/>
+  <text x="239" y="78" text-anchor="middle" font-size="12" font-weight="700" fill="#7d3c98">2. 입출력</text>
+  <text x="239" y="98" text-anchor="middle" font-size="11" fill="#222">cli.py</text>
+  <text x="239" y="116" text-anchor="middle" font-size="10" fill="#555">명령 해석 · 출력</text>
+
+  <text x="318" y="96" text-anchor="middle" font-size="18" font-weight="700" fill="#176248">→</text>
+
+  <!-- Step 3 -->
+  <rect x="330" y="54" width="134" height="72" rx="8" fill="#eef6ff" stroke="#4a90d9" stroke-width="1.5"/>
+  <text x="397" y="78" text-anchor="middle" font-size="12" font-weight="700" fill="#1d5fa7">3. 계산 · 규칙</text>
+  <text x="397" y="98" text-anchor="middle" font-size="11" fill="#222">service.py</text>
+  <text x="397" y="116" text-anchor="middle" font-size="10" fill="#555">합계 · 삭제 차단</text>
+
+  <text x="476" y="96" text-anchor="middle" font-size="18" font-weight="700" fill="#176248">→</text>
+
+  <!-- Step 4 -->
+  <rect x="488" y="54" width="134" height="72" rx="8" fill="#e6f3ec" stroke="#176248" stroke-width="1.5"/>
+  <text x="555" y="78" text-anchor="middle" font-size="12" font-weight="700" fill="#176248">4. 저장 · 검수</text>
+  <text x="555" y="98" text-anchor="middle" font-size="11" fill="#222">storage · models</text>
+  <text x="555" y="116" text-anchor="middle" font-size="10" fill="#555">3개 파일 · 값 검증</text>
+
+  <text x="634" y="96" text-anchor="middle" font-size="18" font-weight="700" fill="#176248">→</text>
+
+  <!-- Step 5 -->
+  <rect x="646" y="54" width="90" height="72" rx="8" fill="#fff8eb" stroke="#d99429" stroke-width="1.5"/>
+  <text x="691" y="78" text-anchor="middle" font-size="12" font-weight="700" fill="#a86a08">5. 완료</text>
+  <text x="691" y="98" text-anchor="middle" font-size="11" fill="#222">화면 출력</text>
+  <text x="691" y="116" text-anchor="middle" font-size="10" fill="#555">종료코드 0</text>
+
+  <!-- Bottom note -->
+  <rect x="24" y="144" width="712" height="54" rx="8" fill="#ffffff" stroke="#b8cec4"/>
+  <text x="42" y="167" font-size="12" font-weight="700" fill="#176248">보조 모듈</text>
+  <text x="115" y="167" font-size="12" fill="#333">exchange.py (CSV 가져오기 · 내보내기 전담)  |  @handle_errors (전 과정의 오류를 바깥에서 통합 처리)</text>
+  <text x="42" y="187" font-size="11" fill="#555">역할을 나눠 두어 입출력 화면을 고쳐도 계산·저장 코드는 영향받지 않습니다.</text>
+</svg>

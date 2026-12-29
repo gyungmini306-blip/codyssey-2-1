@@ -50,18 +50,7 @@ python -m budget_app export -out result.csv -month 2024-01
 - 실행 순서: `__main__.py` → `cli.py` → `service.py` → `storage.py`/`models.py`
 - 거래 모델은 불변 `@dataclass(frozen=True)`로 만들어 실수로 값이 바뀌는 걸 막습니다 ([`models.py`](budget_app/models.py#L65-L82)).
 
-```mermaid
-flowchart TD
-    U["터미널 명령 입력"] --> D["공통 오류 처리 (데코레이터)"]
-    D --> CLI["입출력 (cli.py)"]
-    CLI --> SVC["계산 · 규칙 (service.py)"]
-    CLI --> EXC["CSV 입출력 (exchange.py)"]
-    SVC --> MOD["데이터 검수 (models.py)"]
-    SVC --> STO["파일 저장 (storage.py)"]
-    STO --> F1["거래 내역 파일"]
-    STO --> F2["카테고리 파일"]
-    STO --> F3["월별 예산 파일"]
-```
+![명령어 실행 순서와 4계층 흐름](images/q2-flow.svg)
 
 **시연 (사용 중인 카테고리 삭제 차단 규칙 확인)**
 ```bat
@@ -74,12 +63,7 @@ python -m budget_app category remove -name food
 - `return`처럼 전체를 메모리에 올리지 않고, `yield`로 한 줄씩 꺼내 처리합니다 ([`service.py`](budget_app/service.py#L35-L49)).
 - 날짜 최신순으로 저장해 두어 `list -limit 5`는 앞에서 딱 5줄만 읽고 끝납니다.
 
-```mermaid
-flowchart LR
-    F["거래 내역 파일 (최신순)"] -- "한 줄씩 읽기" --> R["파일 읽기"]
-    R -- "한 건씩 검증" --> I["거래 변환"]
-    I -- "조건 일치만 전달" --> S["검색 / 최근 5건 (5줄만 읽고 종료)"]
-```
+![return과 yield 스트리밍 동작 원리 비교](images/q3-yield-vs-return.svg)
 
 ```python
 # budget_app/service.py
