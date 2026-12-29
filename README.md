@@ -65,6 +65,17 @@ flowchart LR
 - **`yield` vs `return`**: `return`은 결과를 리스트로 다 만들어 한꺼번에 돌려주지만, `yield`는 1건씩 건네주고 잠시 멈췄다가 다음 요청 때 이어서 읽습니다.
 - **5줄만 읽는 원리**: 저장할 때부터 날짜 최신순을 유지하므로, 최근 5건 조회(`list -limit 5`)는 앞에서 5건만 꺼내고 즉시 멈춥니다. (CSV 가져오기만 날짜순 정렬을 위해 해당 CSV를 메모리에 올림)
 
+```python
+# budget_app/service.py
+def search(self, filters: Filters) -> Iterator[Transaction]:
+    for tx in self.store.iter_transactions():
+        if filters.matches(tx):
+            yield tx  # 조건에 맞는 1건만 넘기고 잠시 멈춤
+
+def latest(self, limit: int) -> Iterator[Transaction]:
+    yield from islice(self.store.iter_transactions(), limit)  # 앞에서 N건만 읽고 종료
+```
+
 ### Q4. 데코레이터로 공통 오류 처리 분리
 - 명령어마다 오류 처리 코드를 복붙하지 않고, 공통 오류 처리 데코레이터(`@handle_errors`) 한곳으로 모았습니다 ([`cli.py`](budget_app/cli.py#L23-L42)).
 - 오류가 나도 복잡한 에러 코드 대신 `[오류]`와 `[힌트]`만 깔끔하게 출력하고, 정상은 `0`, 오류는 `1`로 종료합니다.
@@ -74,6 +85,22 @@ flowchart LR
 - **동작 원리**: `main()` 위에 `@handle_errors`를 붙이면 오류 처리 함수가 `main()`을 감싸 대신 실행하며 `try/except`로 예외를 잡습니다. (`@wraps`로 원래 함수 이름 유지)
 - **종료 코드**: 정상 `0`, 입력·파일 오류 `1`, 명령어 문법 오류 `2`.
 
+```python
+# budget_app/cli.py
+def handle_errors(func: Callable[..., int]) -> Callable[..., int]:
+    @wraps(func)
+    def wrapped(argv: list[str] | None = None) -> int:
+        try:
+            return func(argv)                  # 실제 명령(main) 실행
+        except LedgerError as exc:
+            error_message(str(exc), exc.hint)  # [오류] + [힌트] 출력
+        return 1                               # 오류 종료 코드 1
+    return wrapped
+
+@handle_errors
+def main(argv: list[str] | None = None) -> int: ...
+```
+
 ### Q5. 타입 힌트와 입출력 약속
 - 함수 첫 줄에 문자열·정수 등 입출력 종류를 미리 적어두는 기능입니다 ([`service.py`](budget_app/service.py#L104-L116)).
 - 코드를 다 읽지 않아도 무엇을 받고 돌려주는지 바로 알 수 있습니다.
@@ -82,6 +109,11 @@ flowchart LR
 
 - **실행 중 검사와의 차이**: 타입 힌트는 실행 전에 편집기나 검사 도구가 실수를 미리 알려주는 용도이며, 날짜 오류나 0 이하 금액 같은 실행 중 값 검사는 `models.py`의 검증 함수가 따로 담당합니다.
 
+```python
+# budget_app/service.py — 월(문자열)과 순위 개수(정수)를 받아 요약 결과(Summary) 반환
+def summarize(self, month: str, top: int) -> Summary:
+```
+
 ---
 
 ## 보너스 과제 (저장 원자성 강화)
@@ -89,6 +121,15 @@ flowchart LR
 - 쓰는 도중에 오류가 나도 임시 파일만 지워지고 기존 거래 내역은 그대로 안전하게 남습니다.
 
 ![보너스 저장 원자성 강화 구조](images/storage-atomic.svg)
+
+```python
+# budget_app/storage.py
+with tmp:
+    yield tmp                    # 1. 임시 파일에 변경 내용을 끝까지 기록
+    tmp.flush()
+    os.fsync(tmp.fileno())       # 2. 디스크에 완전히 저장
+os.replace(tmp.name, path)       # 3. 끝까지 성공했을 때만 원본 파일 교체
+```
 
 ---
 
