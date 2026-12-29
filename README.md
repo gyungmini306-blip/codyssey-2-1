@@ -3,6 +3,10 @@
 - **실행 환경**: 파이썬 3.10 이상 (별도 라이브러리 설치 불필요)
 - **실행 위치**: `budget_app` 폴더와 `README.md`가 같이 보이는 폴더에서 주소창에 `cmd` 입력 후 실행 (`python`이 안 되면 `py` 사용)
 
+```bat
+python -m budget_app -help
+```
+
 ## 과제 소개
 파이썬 기본 기능만으로 만든 터미널 용돈 기입장입니다.
 수입·지출 추가·목록·검색·수정·삭제, 월별 요약, 예산 초과 경고, 카테고리 관리, CSV 입출력까지 10가지 기능을 지원합니다.
@@ -63,10 +67,7 @@ flowchart TD
     STO --> F3["월별 예산 파일"]
 ```
 
-**시연 (도움말 확인 · 사용 중인 카테고리 삭제 차단 규칙 확인)**
-```bat
-python -m budget_app -help
-```
+**시연 (사용 중인 카테고리 삭제 차단 규칙 확인)**
 ```bat
 python -m budget_app category remove -name food
 ```
