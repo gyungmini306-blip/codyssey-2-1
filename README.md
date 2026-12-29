@@ -21,7 +21,7 @@ python -m budget_app -help
 
 ## 핵심 개념 정리 & 바로 시연 (Q1 ~ Q5)
 
-### Q1. 파일 영구 저장과 10가지 기능
+### Q1. 파일 기반 영구 저장과 CRUD · 검색 · 요약 · 입출력
 > **목표**: 파일 기반 저장(JSONL/CSV)으로 데이터를 영구 저장하고, CRUD/검색/요약/입출력을 구현할 수 있다.
 
 - `data/` 폴더에 거래·카테고리·예산 3개 JSONL 파일로 나눠 저장합니다 (`-data-dir` 변경 가능, [`storage.py`](budget_app/storage.py#L58-L89)).
@@ -47,7 +47,7 @@ python -m budget_app export -out result.csv -month 2024-01
 
 ---
 
-### Q2. 클래스와 모듈 4계층 분리
+### Q2. 클래스 · 모듈 구조화와 계층별 책임
 > **목표**: 콘솔 프로그램을 클래스/모듈로 구조화하고, 각 계층(모델/저장소/서비스/CLI)의 책임을 설명할 수 있다.
 
 - 식당 역할 분담처럼 입출력(`cli.py`) · 계산/규칙(`service.py`) · 저장(`storage.py`) · 검수(`models.py`) · CSV(`exchange.py`)로 나눴습니다.
@@ -74,7 +74,7 @@ python -m budget_app category remove -name food
 
 ---
 
-### Q3. 제너레이터(`yield`) 스트리밍 처리
+### Q3. `yield` 제너레이터 스트리밍 처리
 > **목표**: `yield` 기반 제너레이터로 대용량 파일도 스트리밍 처리하는 이유와 동작 방식을 설명할 수 있다.
 
 - `return`처럼 전체를 메모리에 올리지 않고, `yield`로 한 줄씩 꺼내 처리합니다 ([`service.py`](budget_app/service.py#L35-L49)).
@@ -108,7 +108,7 @@ python -m budget_app search -category food
 
 ---
 
-### Q4. 데코레이터로 공통 오류 처리 분리
+### Q4. 데코레이터로 공통 관심사(예외 처리) 분리
 > **목표**: 데코레이터로 공통 관심사(로그/예외/시간 측정)를 분리한 구조와 이유를 설명할 수 있다.
 
 - 명령마다 `try/except`를 복붙하지 않고 `@handle_errors`가 `main()`을 감싸 한곳에서 처리합니다 ([`cli.py`](budget_app/cli.py#L23-L42)).
@@ -136,7 +136,7 @@ python -m budget_app delete -id TX-000000000000
 
 ---
 
-### Q5. 타입 힌트와 입출력 약속
+### Q5. 타입 힌트와 입출력 계약
 > **목표**: 타입 힌트를 통해 입출력 계약을 명확히 했을 때 얻는 이점을 실제 코드 예로 설명할 수 있다.
 
 - 함수 첫 줄에 입력·출력 타입을 적어 무엇을 받고 돌려주는지 바로 알 수 있습니다 ([`service.py`](budget_app/service.py#L104-L116)).
