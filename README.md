@@ -1,43 +1,54 @@
 # 나만의 용돈 기입장 (`budget_app`)
 
 - **실행 환경**: 파이썬 3.10 이상 (별도 라이브러리 설치 불필요)
-- **실행 위치**: `budget_app` 폴더와 `README.md`가 같이 보이는 폴더에서 실행합니다.
-  - 압축을 풀었을 때 폴더가 한 겹 더 있으면 한 번 더 안으로 들어가서, 폴더 주소창에 `cmd`를 입력해 여세요.
+- **실행 위치**: `budget_app` 폴더와 `README.md`가 같이 보이는 폴더에서 주소창에 `cmd` 입력 후 실행 (`python`이 안 되면 `py` 사용)
 
 ## 과제 소개
 파이썬 기본 기능만으로 만든 터미널 용돈 기입장입니다.
-수입과 지출을 추가·목록·검색·수정·삭제할 수 있고, 월별 요약, 예산 초과 경고, 카테고리 관리, CSV 파일 입출력까지 10가지 기능을 지원합니다.
+수입·지출 추가·목록·검색·수정·삭제, 월별 요약, 예산 초과 경고, 카테고리 관리, CSV 입출력까지 10가지 기능을 지원합니다.
 
-- **터미널 프로그램(CLI)**: 마우스 대신 명령어를 쳐서 실행하는 프로그램
+- **터미널 프로그램(CLI)**: 명령어를 쳐서 실행하는 프로그램
 - **JSONL 파일**: 거래 1건을 한 줄씩 저장하는 텍스트 파일
-- **CSV 파일**: 엑셀에서도 바로 열리는 쉼표 구분 표 파일
+- **CSV 파일**: 엑셀에서 열리는 쉼표 구분 표 파일
 
 ![용돈 기입장 핵심 기능과 구조 한눈에 보기](images/overview-map.svg)
 
 ---
 
-## 핵심 개념 정리 (Q1 ~ Q5)
+## 핵심 개념 정리 & 바로 시연 (Q1 ~ Q5)
 
 ### Q1. 파일 영구 저장과 10가지 기능
 > **목표**: 파일 기반 저장(JSONL/CSV)으로 데이터를 영구 저장하고, CRUD/검색/요약/입출력을 구현할 수 있다.
 
-- `data/` 폴더에 거래·카테고리·예산 3개 JSONL 파일로 나눠 저장합니다 ([`storage.py`](budget_app/storage.py#L58-L89)).
-- 첫 실행 시 저장 파일과 기본 카테고리 5개(식비 `food`, 교통 `transport`, 월세 `rent`, 급여 `salary`, 기타 `etc`)가 자동 생성되며, 한글 카테고리도 추가할 수 있습니다. 사용 중인 카테고리는 삭제를 막습니다.
+- `data/` 폴더에 거래·카테고리·예산 3개 JSONL 파일로 나눠 저장합니다 (`-data-dir` 변경 가능, [`storage.py`](budget_app/storage.py#L58-L89)).
+- 한 줄이 거래 1건이라 읽기 좋고, 잠금 파일(`.ledger.lock`)로 동시 수정 충돌을 막습니다.
+- 기본 카테고리는 5개(`food`, `transport`, `rent`, `salary`, `etc`)이며 한글 카테고리도 추가할 수 있습니다.
 
 ![3개 파일 영구 저장 구조](images/q1-storage.svg)
 
-- **JSONL을 쓴 이유**: 일반 JSON과 달리 한 줄이 거래 1건이라 한 줄씩 읽기 좋고, 태그 배열(`["식사", "학교"]`)도 그대로 저장됩니다.
-- **동시 실행 방지**: 실행 시 잠금 파일(`.ledger.lock`)을 걸어 파일 충돌을 막습니다.
+**시연 (거래 추가 → 예산 설정 → 월별 요약 초과 경고 → CSV 내보내기)**
+```bat
+python -m budget_app add
+```
+- 입력 예시: 날짜 `2024-01-15` → 타입 `expense` → 카테고리 `food` → 금액 `15000` → 메모 `점심` → 태그 `학교`
+```bat
+python -m budget_app budget set -month 2024-01 -amount 10000
+```
+```bat
+python -m budget_app summary -month 2024-01 -top 3
+```
+```bat
+python -m budget_app export -out result.csv -month 2024-01
+```
+
+---
 
 ### Q2. 클래스와 모듈 4계층 분리
 > **목표**: 콘솔 프로그램을 클래스/모듈로 구조화하고, 각 계층(모델/저장소/서비스/CLI)의 책임을 설명할 수 있다.
 
-- 식당 역할 분담처럼 4계층으로 나눠 한쪽을 고쳐도 다른 쪽이 꼬이지 않게 설계했습니다.
-  - **입출력(`cli.py`)**: 명령어·옵션 받기, 화면 출력
-  - **계산·규칙(`service.py`)**: 월별 합계·지출 순위 계산, 카테고리 규칙 검사
-  - **파일 저장(`storage.py`)**: 3개 파일 읽기/쓰기, 잠금 처리
-  - **데이터 검수(`models.py`)**: 거래 형식 정의, 날짜·금액·타입 검증
-  - **CSV 입출력(`exchange.py`)**: CSV 가져오기·내보내기
+- 식당 역할 분담처럼 입출력(`cli.py`) · 계산/규칙(`service.py`) · 저장(`storage.py`) · 검수(`models.py`) · CSV(`exchange.py`)로 나눴습니다.
+- 실행 순서: `__main__.py` → `cli.py` → `service.py` → `storage.py`/`models.py`
+- 거래 모델은 불변 `@dataclass(frozen=True)`로 만들어 실수로 값이 바뀌는 걸 막습니다 ([`models.py`](budget_app/models.py#L65-L82)).
 
 ```mermaid
 flowchart TD
@@ -52,15 +63,21 @@ flowchart TD
     STO --> F3["월별 예산 파일"]
 ```
 
-- **실행 순서**: `__main__.py` → `cli.py` → `service.py` → `storage.py`/`models.py` 순서로 동작합니다.
-- **불변 데이터(`@dataclass(frozen=True)`)**: 반복 코드를 줄이고, 한 번 만든 거래 값이 실수로 바뀌지 않게 보호합니다 ([`models.py`](budget_app/models.py#L65-L82)).
+**시연 (도움말 확인 · 사용 중인 카테고리 삭제 차단 규칙 확인)**
+```bat
+python -m budget_app -help
+```
+```bat
+python -m budget_app category remove -name food
+```
+
+---
 
 ### Q3. 제너레이터(`yield`) 스트리밍 처리
 > **목표**: `yield` 기반 제너레이터로 대용량 파일도 스트리밍 처리하는 이유와 동작 방식을 설명할 수 있다.
 
-- 파일이 커져도 메모리에 한꺼번에 올리지 않고, 책을 한 쪽씩 넘겨 읽듯 한 줄씩 꺼내 처리합니다 ([`service.py`](budget_app/service.py#L35-L49)).
-- **`yield` vs `return`**: `return`은 리스트를 다 만들어 한꺼번에 돌려주지만, `yield`는 1건씩 건네고 잠시 멈췄다가 다음 요청 때 이어서 읽습니다.
-- **5줄만 읽는 원리**: 날짜 최신순으로 저장해 두어 `list -limit 5`는 앞에서 딱 5줄만 읽고 끝납니다.
+- `return`처럼 전체를 메모리에 올리지 않고, `yield`로 한 줄씩 꺼내 처리합니다 ([`service.py`](budget_app/service.py#L35-L49)).
+- 날짜 최신순으로 저장해 두어 `list -limit 5`는 앞에서 딱 5줄만 읽고 끝납니다.
 
 ```mermaid
 flowchart LR
@@ -80,11 +97,21 @@ def latest(self, limit: int) -> Iterator[Transaction]:
     yield from islice(self.store.iter_transactions(), limit)  # 앞에서 N건만 읽고 종료
 ```
 
+**시연 (최신 5건 조회 · 조건 검색)**
+```bat
+python -m budget_app list -limit 5
+```
+```bat
+python -m budget_app search -category food
+```
+
+---
+
 ### Q4. 데코레이터로 공통 오류 처리 분리
 > **목표**: 데코레이터로 공통 관심사(로그/예외/시간 측정)를 분리한 구조와 이유를 설명할 수 있다.
 
-- 명령어마다 `try/except`를 복붙하지 않고, `@handle_errors` 데코레이터가 `main()`을 감싸 모든 오류를 한곳에서 처리합니다 ([`cli.py`](budget_app/cli.py#L23-L42)).
-- 오류 시 복잡한 에러 대신 `[오류]` + `[힌트]`만 출력합니다. (`@wraps`로 원래 함수 이름 유지, 종료 코드: 정상 `0` · 입력/파일 오류 `1` · 문법 오류 `2`)
+- 명령마다 `try/except`를 복붙하지 않고 `@handle_errors`가 `main()`을 감싸 한곳에서 처리합니다 ([`cli.py`](budget_app/cli.py#L23-L42)).
+- 오류 시 스택트레이스 대신 `[오류]` + `[힌트]`만 출력합니다. (종료 코드: 정상 `0` · 입력/파일 오류 `1` · 문법 오류 `2`)
 
 ![데코레이터 공통 오류 처리 구조](images/q4-decorator.svg)
 
@@ -99,16 +126,20 @@ def handle_errors(func: Callable[..., int]) -> Callable[..., int]:
             error_message(str(exc), exc.hint)  # [오류] + [힌트] 출력
         return 1                               # 오류 종료 코드 1
     return wrapped
-
-@handle_errors
-def main(argv: list[str] | None = None) -> int: ...
 ```
+
+**시연 (없는 ID 삭제로 `[오류]` + `[힌트]` 출력 확인)**
+```bat
+python -m budget_app delete -id TX-000000000000
+```
+
+---
 
 ### Q5. 타입 힌트와 입출력 약속
 > **목표**: 타입 힌트를 통해 입출력 계약을 명확히 했을 때 얻는 이점을 실제 코드 예로 설명할 수 있다.
 
-- 함수 첫 줄에 입력·출력 타입을 미리 적어둬서 본문을 다 읽지 않아도 무엇을 받고 돌려주는지 바로 알 수 있습니다 ([`service.py`](budget_app/service.py#L104-L116)).
-- 실행 전에 편집기·검사 도구가 타입 실수를 미리 알려주며, 실제 실행 중 값 오류(날짜·금액 등)는 `models.py` 검증 함수가 따로 잡습니다.
+- 함수 첫 줄에 입력·출력 타입을 적어 무엇을 받고 돌려주는지 바로 알 수 있습니다 ([`service.py`](budget_app/service.py#L104-L116)).
+- 실행 전 편집기·검사 도구가 실수를 미리 알려주며, 실행 중 값 검사는 `models.py` 검증 함수가 담당합니다.
 
 ![타입 힌트 입출력 약속](images/q5-typing.svg)
 
@@ -120,8 +151,8 @@ def summarize(self, month: str, top: int) -> Summary:
 ---
 
 ## 보너스 과제 (저장 원자성 강화)
-- 거래를 수정하거나 삭제할 때 원본 파일에 바로 쓰지 않고, 임시 파일에 끝까지 먼저 쓴 뒤 원본과 한 번에 교체합니다 ([`storage.py`](budget_app/storage.py#L15-L32)).
-- 쓰는 도중에 오류가 나도 임시 파일만 지워지고 기존 거래 내역은 그대로 안전하게 남습니다.
+- 수정·삭제 시 임시 파일에 끝까지 먼저 쓴 뒤 `os.replace`로 원본과 한 번에 교체합니다 ([`storage.py`](budget_app/storage.py#L15-L32)).
+- 도중에 오류가 나도 임시 파일만 지워지고 기존 거래는 그대로 남습니다.
 
 ![보너스 저장 원자성 강화 구조](images/storage-atomic.svg)
 
@@ -134,50 +165,17 @@ with tmp:
 os.replace(tmp.name, path)       # 3. 끝까지 성공했을 때만 원본 파일 교체
 ```
 
----
-
-## 바로 복사해서 시연하기 (`python`이 안 되면 `py`로 실행)
-
-1. 도움말 확인
-```bat
-python -m budget_app -help
-```
-2. 거래 추가 (대화형 입력)
-```bat
-python -m budget_app add
-```
-- 입력 예시: 날짜 `2024-01-15` → 타입 `expense` → 카테고리 `food` → 금액 `15000` → 메모 `점심` → 태그 `학교`
-
-3. 최신 거래 목록 보기
-```bat
-python -m budget_app list -limit 5
-```
-4. 카테고리 검색
-```bat
-python -m budget_app search -category food
-```
-5. 1월 예산 10,000원 설정
-```bat
-python -m budget_app budget set -month 2024-01 -amount 10000
-```
-6. 1월 요약 및 예산 초과 경고 확인
-```bat
-python -m budget_app summary -month 2024-01 -top 3
-```
-7. CSV 내보내기
-```bat
-python -m budget_app export -out result.csv -month 2024-01
-```
-8. 자동 테스트 실행 (16개 테스트)
+**시연 (원자적 교체 실패 복구 포함 16개 자동 테스트 실행)**
 ```bat
 python -m unittest discover -s tests -v
 ```
 
-### 그 외 명령어 (`update`는 옵션 방식 고정)
+---
+
+## 그 외 명령어 참고 (`update`는 옵션 방식 고정)
 ```bat
 python -m budget_app category add -name 간식
 python -m budget_app category list
-python -m budget_app category remove -name 간식
 python -m budget_app update -id TX-실제ID -amount 12000
 python -m budget_app delete -id TX-실제ID
 python -m budget_app import -from result.csv
